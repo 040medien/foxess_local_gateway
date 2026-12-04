@@ -10,6 +10,18 @@ the FoxESS app and cloud are not needed at any point.
 
 ![FoxESS local gateway architecture](docs/images/illustration.png)
 
+## Choose a Gateway
+
+For a new Home Assistant monitoring installation, we recommend the
+[FoxESS ESPHome gateway](https://github.com/040medien/foxess-esphome) on an
+ESP32-S3. An ESP32-S3 development board is a lower-cost hardware option for
+local telemetry, with ESPHome or MQTT integration and optional FoxCloud relay.
+Two M1-800-E inverters have been verified on an ESP32-S3. ESP32-C3 hardware
+validation is pending.
+
+Use this Raspberry Pi gateway for built-in Bluetooth provisioning or direct
+local M1 power-limit control. Existing installations can keep using the Pi.
+
 ## Why Use This
 
 - Writable M1 `Active Power Limit` slider in Home Assistant for curtailment

@@ -2,6 +2,11 @@
 
 This runbook installs `foxess-m1-local-gateway` on a Raspberry Pi Zero W.
 
+For a new monitoring-only installation, see the
+[FoxESS ESPHome gateway](https://github.com/040medien/foxess-esphome).
+Its verified board is the ESP32-S3. This runbook covers the Pi, including
+Bluetooth provisioning and local M1 power-limit control.
+
 The Pi joins your normal LAN as a Wi-Fi client and simultaneously creates an
 inverter-only Wi-Fi AP:
 
