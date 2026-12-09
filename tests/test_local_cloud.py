@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import asyncio
 import json
 import os
 import socket
@@ -19,6 +20,7 @@ from foxess_local_cloud.protocol import (
     make_frame,
     product_info,
     registration_serial,
+    relay_registration_serial,
 )
 from foxess_local_cloud.server import (
     FOXESS_UPSTREAM_CERT_SHA256,
@@ -34,6 +36,12 @@ from foxess_local_cloud.telemetry import FAULT_CODE_NAMES, Telemetry, decode_tel
 
 ROOT = Path(__file__).resolve().parents[1]
 TEST_SERIAL = "TESTM1SERIAL001"
+RELAY_TEST_SERIAL = "TESTM1SERIAL002"
+
+
+def relay_registration_frame(serial: bytes = RELAY_TEST_SERIAL.encode("ascii")) -> bytes:
+    payload = b"\x01\x00\x02\x02" + bytes([len(serial)]) + serial + b"\x05v2.02\x00\x64"
+    return make_frame(b"\x7e\x7e", b"\x2a\x00\x00\x00", 0x2B, payload, b"\xe7\xe7")
 
 
 def registration_frame(serial: str = TEST_SERIAL, marker: bytes = b"\x31") -> bytes:
@@ -208,6 +216,22 @@ class FakeStreamWriter:
 
 
 class LocalCloudProtocolTest(unittest.TestCase):
+    def test_alternate_registration_supplies_relay_identity_only(self) -> None:
+        frame, = extract_frames(bytearray(relay_registration_frame()))
+        self.assertEqual(relay_registration_serial(frame), RELAY_TEST_SERIAL)
+        self.assertIsNone(BootstrapResponder().response_for(frame))
+
+        malformed = bytearray(relay_registration_frame())
+        malformed[-3] ^= 1
+        for packet in (
+            malformed,
+            relay_registration_frame(b"TEST M1SERIAL02"),
+            relay_registration_frame(b"TESTM1SERIAL02"),
+        ):
+            with self.subTest(packet=packet):
+                invalid, = extract_frames(bytearray(packet))
+                self.assertIsNone(relay_registration_serial(invalid))
+
     def test_active_power_limit_firmware_version_gate(self) -> None:
         for firmware in ("1.80", "1.81", "1.84", "v1.80", "1.80.1", "2.0"):
             with self.subTest(firmware=firmware):
@@ -568,6 +592,59 @@ class LocalCloudProtocolTest(unittest.TestCase):
 
 
 class LocalCloudServerTest(unittest.IsolatedAsyncioTestCase):
+    async def test_alternate_registration_relays_and_publishes_discovery(self) -> None:
+        client = FakeMqttClient()
+        app = FoxessLocalCloud(AppConfig(mqtt=MqttConfig(host="mqtt.local")))
+        app.mqtt = MqttPublisher(app.config.mqtt, {}, client_factory=lambda: client)
+        app.mqtt.connect()
+        events: list[tuple[str, dict[str, object]]] = []
+        app.logger.emit = lambda event, **fields: events.append((event, fields))
+
+        class UpstreamWriter(FakeStreamWriter):
+            def close(self) -> None:
+                pass
+
+        session = Session(app, 1)
+        writer = UpstreamWriter()
+        packet = relay_registration_frame() + telemetry_frame()
+        reader = asyncio.StreamReader()
+        reader.feed_data(packet)
+        reader.feed_eof()
+        await session.relay_client_to_upstream(reader, writer)
+
+        self.assertEqual(writer.writes, [packet])
+        self.assertIs(app.sessions_by_serial[RELAY_TEST_SERIAL], session)
+        discovery = [
+            json.loads(payload)
+            for topic, payload, _ in client.published
+            if topic.startswith("homeassistant/sensor/") and topic.endswith("/config") and payload
+        ]
+        self.assertTrue(any(RELAY_TEST_SERIAL in config["unique_id"] for config in discovery))
+        self.assertIn(f"foxess_m1/{RELAY_TEST_SERIAL}/state", [topic for topic, _, _ in client.published])
+        self.assertNotIn("telemetry_missing_serial", [event for event, _ in events])
+
+    async def test_missing_serial_is_logged_once_with_initial_header(self) -> None:
+        app = FoxessLocalCloud(AppConfig())
+        events: list[tuple[str, dict[str, object]]] = []
+        app.logger.emit = lambda event, **fields: events.append((event, fields))
+        session = Session(app, 1)
+        writer = FakeStreamWriter()
+        frames = extract_frames(bytearray(relay_registration_frame() + telemetry_frame() * 2))
+        for frame in frames:
+            await session.handle_frame(frame, writer)
+
+        self.assertIsNone(session.serial)
+        self.assertEqual(writer.writes, [])
+        self.assertEqual(
+            [fields for event, fields in events if event == "telemetry_missing_serial"],
+            [{
+                "session": 1,
+                "initial_func": "0x2b",
+                "initial_payload_len": 28,
+                "initial_payload_prefix": "01 00 02 02",
+            }],
+        )
+
     async def test_telemetry_staleness_marks_inverter_offline_and_recovers(self) -> None:
         client = FakeMqttClient()
         app = FoxessLocalCloud(

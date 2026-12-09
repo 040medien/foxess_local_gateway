@@ -143,6 +143,21 @@ def registration_serial(frame: Frame) -> str | None:
         return None
 
 
+def relay_registration_serial(frame: Frame) -> str | None:
+    """Extract identity from the startup variant observed in Cloud Relay."""
+    if (
+        not frame.valid_crc
+        or frame.start != b"\x7e\x7e"
+        or frame.end != b"\xe7\xe7"
+        or frame.func != 0x2B
+        or frame.payload_len != 28
+        or frame.payload[:5] != b"\x01\x00\x02\x02\x0f"
+    ):
+        return None
+    serial = frame.payload[5:20]
+    return serial.decode("ascii") if serial.isalnum() else None
+
+
 def is_telemetry(frame: Frame) -> bool:
     return frame.start == b"\x7e\x7e" and frame.device == b"\x02\x00\x00\x00" and frame.func == 0 and frame.payload_len == 238
 

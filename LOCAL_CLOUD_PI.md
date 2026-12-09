@@ -243,6 +243,10 @@ telemetry
 mqtt_connected
 ```
 
+If telemetry is decoded but no inverter sensors appear in Home Assistant,
+look for `telemetry_missing_serial`. The gateway logs it once per connection
+with the first frame's function, payload length, and four-byte prefix.
+
 ### hostapd fails: "Name not unique on network"
 
 If `foxess-hostapd` will not start and the log shows:
