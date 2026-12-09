@@ -34,7 +34,6 @@ from .protocol import (
     is_modbus_write_success_response,
     is_module_info,
     is_product_info,
-    is_registration,
     is_telemetry,
     mesh_peer_serial,
     parse_modbus_command,
@@ -43,6 +42,7 @@ from .protocol import (
     module_info,
     product_info,
     registration_serial,
+    relay_registration_serial,
 )
 from .telemetry import decode_telemetry, fault_code_for, is_known_fault_code, nonzero_u16_words, supports_ac_fault_history
 
@@ -442,6 +442,8 @@ class Session:
         self.app = app
         self.session_id = session_id
         self.serial: str | None = None
+        self._initial_frame_header: dict[str, Any] | None = None
+        self._missing_serial_logged = False
         self.model: str = ""
         self.firmware: str = ""
         self.module: str = ""
@@ -966,6 +968,12 @@ class Session:
             )
 
     async def handle_frame(self, frame: Frame, writer: asyncio.StreamWriter, send_bootstrap: bool = True) -> None:
+        if self._initial_frame_header is None:
+            self._initial_frame_header = {
+                "initial_func": f"0x{frame.func:02x}",
+                "initial_payload_len": frame.payload_len,
+                "initial_payload_prefix": frame.payload[:4].hex(" "),
+            }
         self.app.logger.emit(
             "frame",
             session=self.session_id,
@@ -999,8 +1007,11 @@ class Session:
                 and pending_write[0] == self.app.config.inverter_control.active_power_limit_address
             ):
                 self.app.mqtt.publish_active_power_limit_state(self.serial, int(pending_write[1]))
-        if is_registration(frame):
-            self.serial = registration_serial(frame)
+        serial = registration_serial(frame)
+        if not send_bootstrap and not self.serial and serial is None:
+            serial = relay_registration_serial(frame)
+        if serial is not None:
+            self.serial = serial
             self.client_device_tail = frame.device[1:]
             self.last_client_func = frame.func
             if self.serial:
@@ -1047,6 +1058,11 @@ class Session:
             await writer.drain()
             self.app.logger.emit("bootstrap_ack", session=self.session_id, serial=self.serial or "", bytes=len(response), hex=response.hex(" "))
         if is_telemetry(frame):
+            if not self.serial and not self._missing_serial_logged:
+                self._missing_serial_logged = True
+                self.app.logger.emit(
+                    "telemetry_missing_serial", session=self.session_id, **self._initial_frame_header
+                )
             self._update_fault_state(frame.payload)
             telemetry = decode_telemetry(
                 frame.payload,
