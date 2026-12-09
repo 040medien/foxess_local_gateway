@@ -145,11 +145,11 @@ def registration_serial(frame: Frame) -> str | None:
 
 def relay_registration_serial(frame: Frame) -> str | None:
     """Extract identity from the startup variant observed in Cloud Relay."""
+    # Startup function bytes can vary with the session clock.
     if (
         not frame.valid_crc
         or frame.start != b"\x7e\x7e"
         or frame.end != b"\xe7\xe7"
-        or frame.func != 0x2B
         or frame.payload_len != 28
         or frame.payload[:5] != b"\x01\x00\x02\x02\x0f"
     ):

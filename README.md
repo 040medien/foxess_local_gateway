@@ -572,9 +572,9 @@ history including refactors and internal scaffolding, see the git log.
 ### 2026-12-09
 
 - **Cloud Relay discovers M1 inverters that use an alternate startup message.**
-  The gateway now identifies these inverters so their readings appear in Home
-  Assistant. If telemetry arrives before the gateway can identify the
-  inverter, it logs a diagnostic once per connection.
+  The gateway now identifies these inverters even when the startup message's
+  function byte changes between connections. If telemetry arrives before the
+  gateway can identify the inverter, it logs a diagnostic once per connection.
 
 ### 2026-11-21
 

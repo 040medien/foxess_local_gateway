@@ -39,9 +39,9 @@ TEST_SERIAL = "TESTM1SERIAL001"
 RELAY_TEST_SERIAL = "TESTM1SERIAL002"
 
 
-def relay_registration_frame(serial: bytes = RELAY_TEST_SERIAL.encode("ascii")) -> bytes:
+def relay_registration_frame(serial: bytes = RELAY_TEST_SERIAL.encode("ascii"), *, func: int = 0x2B) -> bytes:
     payload = b"\x01\x00\x02\x02" + bytes([len(serial)]) + serial + b"\x05v2.02\x00\x64"
-    return make_frame(b"\x7e\x7e", b"\x2a\x00\x00\x00", 0x2B, payload, b"\xe7\xe7")
+    return make_frame(b"\x7e\x7e", b"\x2a\x00\x00\x00", func, payload, b"\xe7\xe7")
 
 
 def registration_frame(serial: str = TEST_SERIAL, marker: bytes = b"\x31") -> bytes:
@@ -217,9 +217,11 @@ class FakeStreamWriter:
 
 class LocalCloudProtocolTest(unittest.TestCase):
     def test_alternate_registration_supplies_relay_identity_only(self) -> None:
-        frame, = extract_frames(bytearray(relay_registration_frame()))
-        self.assertEqual(relay_registration_serial(frame), RELAY_TEST_SERIAL)
-        self.assertIsNone(BootstrapResponder().response_for(frame))
+        for func in (0x2B, 0x5C, 0xFF, 0x00):
+            with self.subTest(func=func):
+                frame, = extract_frames(bytearray(relay_registration_frame(func=func)))
+                self.assertEqual(relay_registration_serial(frame), RELAY_TEST_SERIAL)
+                self.assertIsNone(BootstrapResponder().response_for(frame))
 
         malformed = bytearray(relay_registration_frame())
         malformed[-3] ^= 1
@@ -606,7 +608,7 @@ class LocalCloudServerTest(unittest.IsolatedAsyncioTestCase):
 
         session = Session(app, 1)
         writer = UpstreamWriter()
-        packet = relay_registration_frame() + telemetry_frame()
+        packet = relay_registration_frame(func=0x5C) + telemetry_frame()
         reader = asyncio.StreamReader()
         reader.feed_data(packet)
         reader.feed_eof()
