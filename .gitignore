@@ -16,3 +16,6 @@ venv/
 .codex-local/
 
 AGENTS.md
+
+# Docker runtime data
+data/
