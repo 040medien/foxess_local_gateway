@@ -74,9 +74,36 @@ docker compose up -d --build
 docker compose logs -f
 ```
 
-To set options the environment variables don't cover, copy
-`local-cloud.example.json` into the `foxess-data` volume as `config.json`.
-All other variables are then ignored.
+If `MQTT_HOST` is missing, the container still starts but only logs the
+telemetry. Look for `MQTT_HOST is not set` in the log if nothing shows up in Home
+Assistant.
+
+### Optional: use your own `config.json`
+
+Only needed for options the environment variables don't cover. If
+`/data/config.json` exists, it is used as it is and `MQTT_*`, `RELAY_*` and
+`INVERTER_CONTROL` are **ignored**, so `.env` isn't needed.
+
+```bash
+mkdir -p data                                     # ignored by git
+cp docker/config.example.json data/config.json    # then edit it: MQTT login etc.
+docker compose up -d
+docker compose cp data/config.json foxess-proxy:/data/config.json
+docker compose restart
+rm data/config.json                               # contains your MQTT password
+```
+
+If you mount a host folder at `/data`, put the file there as `config.json`
+instead. The folder must be writable for user ID 1000 (`sudo chown 1000 FOLDER`)
+and the file readable for it.
+
+Start from `docker/config.example.json`, not from `local-cloud.example.json`,
+which is meant for the Raspberry Pi:
+
+- **Paths** must be below `/data`, the only place the container user can write to.
+- **`relay.upstreams`** must have exactly one entry. The router's NAT hides the
+  original cloud address, so the proxy can't choose between several and the
+  relay would not connect.
 
 ## 2. UDM Pro setup (step by step)
 

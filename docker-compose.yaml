@@ -7,7 +7,8 @@ services:
       - "14431:14431"   # the UDM Pro DNATs the inverter's cloud connection here
     environment:
       TZ: Europe/Berlin
-      MQTT_HOST: ${MQTT_HOST:?set MQTT_HOST in .env}
+      # Required unless /data/config.json exists; that file replaces all settings below
+      MQTT_HOST: ${MQTT_HOST:-}
       MQTT_PORT: ${MQTT_PORT:-1883}
       MQTT_USERNAME: ${MQTT_USERNAME:-}
       MQTT_PASSWORD: ${MQTT_PASSWORD:-}

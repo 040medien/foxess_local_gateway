@@ -73,7 +73,7 @@ def main() -> int:
     if not config_path.exists():
         config = build_config()
         if not config["mqtt"]["host"]:
-            print("entrypoint: MQTT_HOST is not set; telemetry will only be logged", file=sys.stderr, flush=True)
+            print("entrypoint: WARNING: MQTT_HOST is not set; telemetry will only be logged, not sent to Home Assistant", file=sys.stderr, flush=True)
         config_path = DATA / "config.generated.json"
         redacted = json.loads(json.dumps(config))
         if redacted["mqtt"]["password"]:
