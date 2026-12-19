@@ -1,12 +1,13 @@
 # FoxESS M1/Q1 Local Gateway
 
-A Raspberry Pi gateway for FoxESS M1 and Q1 microinverters. The WEG
+Connect FoxESS M1 and Q1 microinverters to Home Assistant over MQTT using a
+Raspberry Pi or Docker. The WEG
 SIW100G and FHE-MASTER microinverter families are also likely compatible:
 their firmware contains the same platform identifiers, although they have not
 yet been tested with this gateway.
-Provisions inverters directly over Bluetooth, decodes their local
-telemetry, and publishes it to MQTT with Home Assistant auto-discovery —
-the FoxESS app and cloud are not needed at any point.
+
+Both setups support Home Assistant auto-discovery. The Raspberry Pi can also
+set up the inverter over Bluetooth without the FoxESS app or cloud.
 
 ![FoxESS local gateway architecture](docs/images/illustration.png)
 
@@ -21,6 +22,17 @@ validation is pending.
 
 Use this Raspberry Pi gateway for built-in Bluetooth provisioning or direct
 local M1 power-limit control. Existing installations can keep using the Pi.
+
+### Run with Docker
+
+If your inverter is already on your home Wi-Fi, you can keep it there.
+Your router needs to redirect the inverter’s connections on TCP port 14431
+to the Docker host. The [Docker setup guide](DOCKER.md) covers Docker Compose
+and the routing rules for a UniFi Dream Machine Pro.
+
+To keep the FoxESS app updated alongside Home Assistant, set
+`RELAY_ENABLED=true` in `.env`. Apply the redirect only to the inverter so
+the Docker host can reach FoxCloud directly.
 
 ## Why Use This
 
@@ -60,7 +72,7 @@ The Raspberry Pi runs four pieces:
 ![Example graph in Home Assistant](docs/images/screenshot_graph.png)
 
 
-## What You need
+## What You Need for Raspberry Pi
 - A Raspberry Pi in range of your inverter(s) and your home Wi-Fi. A **Pi Zero W
   or Zero 2 W is recommended** — their Wi-Fi is 2.4 GHz-only, the same band the
   inverters use, so the one radio always shares 2.4 GHz between your home network
@@ -347,7 +359,7 @@ Logs:
 
 ## Cloud Relay
 
-Relay mode is optional.
+For Docker, see [Run with Docker](#run-with-docker). The commands below apply to the Raspberry Pi.
 
 Use relay mode when you want the FoxESS Cloud/app to keep receiving data while
 you validate the local gateway:
@@ -500,29 +512,14 @@ settles back to one.
 
 ### Why a separate Wi-Fi AP rather than redirecting on my main network?
 
-Scoping. The nftables redirect only matches AP-side traffic, the
-inverter sits on its own SSID with `ap_isolate=1` so it can't reach
-anything else on your LAN, and nothing on your main network ever sees
-the cloud-impersonation cert. If you have an OpenWRT router or a
-managed switch with policy routing, you could in principle achieve the
-same thing on your main network with PBR + DNAT — the Pi setup just
-bundles it all in one cheap device that's easy to reason about.
+The Raspberry Pi keeps the inverter on an isolated Wi-Fi network and handles
+the redirect itself. This lets you leave your home router settings unchanged.
 
 ### Will it run in Docker or as a Home Assistant add-on?
 
-The service code (`foxess_local_cloud`) is plain Python and will run
-anywhere Python 3.10+ runs, including a container or HA add-on. The
-catch is the **redirect** layer: the inverter wants to connect to a
-FoxESS cloud IP on TCP/14431, so something on your network has to
-intercept that traffic and route it to the daemon.
-
-This project handles that on a Raspberry Pi by creating an isolated
-Wi-Fi AP for the inverter and using nftables to redirect AP-side
-TCP/14431 to the local daemon. If you run the daemon elsewhere, you
-would have to provide the redirect yourself — for example with an
-OpenWRT router (policy-based routing plus DNAT) or a managed switch
-with VLAN/policy routing. There is no plug-and-play HA add-on path
-today.
+Yes, you can [run the gateway with Docker Compose](DOCKER.md) if your router
+supports redirecting the inverter’s traffic. There is no Home Assistant
+add-on at present.
 
 ### Could this run on ESP32 / ESPHome instead of a Pi?
 
@@ -568,6 +565,12 @@ what Home Assistant gets.
 
 Dated, newest first. Only user-facing changes are listed — for the full
 history including refactors and internal scaffolding, see the git log.
+
+### 2026-12-20
+
+- [Run the gateway with Docker Compose](DOCKER.md) and keep the inverter on
+  your existing Wi-Fi. The guide includes setup steps for the UniFi Dream
+  Machine Pro.
 
 ### 2026-12-09
 

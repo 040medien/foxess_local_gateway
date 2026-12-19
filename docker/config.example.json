@@ -1,0 +1,41 @@
+{
+  "host": "0.0.0.0",
+  "port": 14431,
+  "cert": "/data/foxess-local-cloud-cert.pem",
+  "key": "/data/foxess-local-cloud-key.pem",
+  "jsonl": null,
+  "publish_min_interval_seconds": 0,
+  "inverter_tcp_keepalive_seconds": 30,
+  "relay": {
+    "enabled": false,
+    "fallback_to_original_destination": false,
+    "skip_cert_verify": false,
+    "upstreams": {
+      "8.209.116.72": "8.209.116.72:14431"
+    }
+  },
+  "inverter_control": {
+    "enabled": true
+  },
+  "firmware_capture": {
+    "enabled": false,
+    "directory": "/data/firmware-captures",
+    "simulate_progress": true
+  },
+  "firmware_control_socket": null,
+  "devices": {},
+  "mqtt": {
+    "host": "192.168.10.30",
+    "port": 1883,
+    "username": "foxess",
+    "password": "change-me",
+    "discovery_prefix": "homeassistant",
+    "topic_prefix": "foxess_m1",
+    "retain": true,
+    "expire_after_seconds": 300,
+    "telemetry_stale_after_seconds": 300,
+    "keepalive_seconds": 180,
+    "reconnect_max_delay_seconds": 15,
+    "debug": false
+  }
+}

@@ -1,0 +1,28 @@
+services:
+  foxess-proxy:
+    build: .
+    container_name: foxess-proxy
+    restart: unless-stopped
+    ports:
+      - "14431:14431"   # the UDM Pro DNATs the inverter's cloud connection here
+    environment:
+      TZ: Europe/Berlin
+      # Required unless /data/config.json exists; that file replaces all settings below
+      MQTT_HOST: ${MQTT_HOST:-}
+      MQTT_PORT: ${MQTT_PORT:-1883}
+      MQTT_USERNAME: ${MQTT_USERNAME:-}
+      MQTT_PASSWORD: ${MQTT_PASSWORD:-}
+      # Optional: also forward everything to FoxESS Cloud (keeps the FoxESS app working)
+      RELAY_ENABLED: ${RELAY_ENABLED:-false}
+      RELAY_UPSTREAM: ${RELAY_UPSTREAM:-8.209.116.72:14431}
+      # Writable "Active Power Limit" entity in Home Assistant (M1 firmware >= 1.80)
+      INVERTER_CONTROL: ${INVERTER_CONTROL:-true}
+    volumes:
+      - foxess-data:/data   # certificate + generated config; put a config.json here to override
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges
+
+volumes:
+  foxess-data:
