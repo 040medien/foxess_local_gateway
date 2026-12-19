@@ -1,1 +1,1 @@
-paho-mqtt>=2.0
+paho-mqtt>=2.2.0
