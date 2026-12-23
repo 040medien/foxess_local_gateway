@@ -1,4 +1,4 @@
-FROM python:3.13-slim
+FROM python:3.15-slim
 
 # openssl CLI is used to generate the self-signed "cloud" certificate on first start.
 RUN apt-get update \
